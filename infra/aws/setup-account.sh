@@ -3,7 +3,7 @@
 #   curl -fsSL https://raw.githubusercontent.com/<owner>/<repo>/main/infra/aws/setup-account.sh \
 #     | bash -s -- <owner>/<repo> <alert-email>
 #
-# Creates, in eu-central-1: a monthly budget alert, the server's IAM role, a firewall that
+# Creates, in eu-north-1: a monthly budget alert, the server's IAM role, a firewall that
 # allows only 80/443, a fixed public IP, the server itself (t4g.small, ARM, encrypted disk,
 # IMDSv2), the GitHub OIDC provider and a deploy role limited to this repo's main branch and
 # this one server. Safe to run again: existing resources are reused.
@@ -11,7 +11,8 @@ set -euo pipefail
 
 REPO="${1:?usage: setup-account.sh <owner>/<repo> <alert-email>}"
 EMAIL="${2:?usage: setup-account.sh <owner>/<repo> <alert-email>}"
-REGION=eu-central-1
+# The AWS free plan is locked to one region; this account's is Stockholm.
+REGION=eu-north-1
 NAME=labtrack
 INSTANCE_TYPE=t4g.small
 export AWS_DEFAULT_REGION=$REGION

@@ -89,15 +89,18 @@ sed -i \
   -e "s|^AUTH_DB_PASSWORD=.*|AUTH_DB_PASSWORD=$(secret)|" \
   -e "s|^RESULTS_DB_PASSWORD=.*|RESULTS_DB_PASSWORD=$(secret)|" \
   -e "s|^EXTRACTION_API_KEY=.*|EXTRACTION_API_KEY=$(secret)|" \
+  -e "s|^MAIL_MODE=.*|MAIL_MODE=ses|" \
+  -e "s|^MAIL_FROM=.*|MAIL_FROM=__EMAIL__|" \
+  -e "/^COOKIE_SECURE=/d" \
   .env
 BOOT
-  sed -i -e "s|__REPO__|$REPO|" -e "s|__SITE__|$SITE_ADDRESS|" "$USER_DATA"
+  sed -i -e "s|__REPO__|$REPO|" -e "s|__SITE__|$SITE_ADDRESS|" -e "s|__EMAIL__|$EMAIL|" "$USER_DATA"
 
   INSTANCE_ID=$(aws ec2 run-instances \
     --image-id "$AMI_ID" --instance-type "$INSTANCE_TYPE" \
     --iam-instance-profile Name="$NAME-ec2" \
     --security-group-ids "$SG_ID" \
-    --metadata-options HttpTokens=required,HttpEndpoint=enabled \
+    --metadata-options HttpTokens=required,HttpEndpoint=enabled,HttpPutResponseHopLimit=2 \
     --block-device-mappings 'DeviceName=/dev/xvda,Ebs={VolumeSize=20,VolumeType=gp3,Encrypted=true,DeleteOnTermination=true}' \
     --user-data "file://$USER_DATA" \
     --tag-specifications "$TAGS" "ResourceType=volume,Tags=[{Key=Project,Value=$NAME}]" \
@@ -106,6 +109,14 @@ BOOT
   aws ec2 wait instance-running --instance-ids "$INSTANCE_ID"
 fi
 aws ec2 associate-address --instance-id "$INSTANCE_ID" --allocation-id "$ALLOC_ID" >/dev/null
+
+log "Login emails: the server may send only from the verified sender address"
+# SES sends a verification link to this address; until it is clicked nothing can be sent.
+aws sesv2 create-email-identity --email-identity "$EMAIL" >/dev/null 2>&1 || true
+aws iam put-role-policy --role-name "$NAME-ec2" --policy-name send-login-codes --policy-document "{
+  \"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Action\":\"ses:SendEmail\",
+  \"Resource\":\"arn:aws:ses:$REGION:$ACCOUNT_ID:identity/*\",
+  \"Condition\":{\"StringEquals\":{\"ses:FromAddress\":\"$EMAIL\"}}}]}"
 
 log "GitHub sign-in to AWS (OIDC), no stored keys"
 OIDC_ARN="arn:aws:iam::$ACCOUNT_ID:oidc-provider/token.actions.githubusercontent.com"

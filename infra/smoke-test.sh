@@ -61,6 +61,8 @@ expect_health /api/results/health results-service
 expect_health /api/ai/health ai-service
 
 # extraction-service must not be reachable from outside.
+expect_status /api/auth/me 401
+expect_status /api/auth/jwks 200
 expect_status /api/extraction/health 404
 expect_status /api/unknown 404
 

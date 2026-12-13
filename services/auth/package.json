@@ -7,8 +7,13 @@
     "test": "node --test \"test/**/*.test.ts\"",
     "typecheck": "tsc -p tsconfig.json"
   },
+  "dependencies": {
+    "@aws-sdk/client-sesv2": "^3.700.0",
+    "pg": "^8.13.0"
+  },
   "devDependencies": {
     "@types/node": "^22.0.0",
+    "@types/pg": "^8.11.0",
     "typescript": "^5.9.0"
   }
 }

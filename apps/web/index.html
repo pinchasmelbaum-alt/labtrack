@@ -3,45 +3,13 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="LabTrack: מעקב אחרי תוצאות בדיקות מעבדה לאורך זמן" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <title>LabTrack</title>
-    <style>
-      :root {
-        color-scheme: light dark;
-        font-family: system-ui, "Segoe UI", Arial, sans-serif;
-      }
-      body {
-        margin: 0;
-        min-height: 100vh;
-        display: grid;
-        place-items: center;
-        background: Canvas;
-        color: CanvasText;
-      }
-      main {
-        max-width: 36rem;
-        padding: 2rem;
-        text-align: center;
-      }
-      h1 {
-        margin: 0 0 0.5rem;
-        font-size: 2rem;
-      }
-      p {
-        line-height: 1.6;
-      }
-      .note {
-        font-size: 0.9rem;
-        opacity: 0.75;
-      }
-    </style>
   </head>
   <body>
-    <main>
-      <h1>LabTrack</h1>
-      <p>מעקב אחרי תוצאות בדיקות מעבדה לאורך זמן. האתר בבנייה.</p>
-      <p class="note">
-        המערכת מציגה את הנתונים שלך בלבד, ואינה נותנת אבחנה או המלצה רפואית.
-      </p>
-    </main>
+    <div id="root"></div>
+    <noscript>LabTrack צריך JavaScript כדי לעבוד.</noscript>
+    <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

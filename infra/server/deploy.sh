@@ -13,6 +13,18 @@ if [ ! -f .env ]; then
   exit 1
 fi
 
+# Secrets generated once, here on the server; they never leave it.
+ensure_secret() {
+  if ! grep -qE "^$1=.+" .env; then
+    sed -i "/^$1=/d" .env
+    printf '%s=%s\n' "$1" "$2" >> .env
+    echo "Generated $1"
+  fi
+}
+grep -qE '^OTP_PEPPER=.+' .env || ensure_secret OTP_PEPPER "$(openssl rand -hex 32)"
+grep -qE '^JWT_PRIVATE_KEY=.+' .env ||
+  ensure_secret JWT_PRIVATE_KEY "$(openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 2>/dev/null | base64 -w0)"
+
 # Shell variables override the values in .env.
 export IMAGE_TAG="$TAG" IMAGE_PREFIX="$PREFIX"
 

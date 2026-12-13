@@ -52,6 +52,14 @@ services:
       PORT: "3001"
       APP_VERSION: ${IMAGE_TAG:-local}
       DATABASE_URL: postgres://auth_svc:${AUTH_DB_PASSWORD:?set AUTH_DB_PASSWORD in .env}@db:5432/labtrack
+      # "ses" sends login codes with Amazon SES; "log" writes them to the log (local runs and CI).
+      MAIL_MODE: ${MAIL_MODE:-ses}
+      MAIL_FROM: ${MAIL_FROM:-}
+      AWS_REGION: ${AWS_REGION:-eu-north-1}
+      JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY:-}
+      OTP_PEPPER: ${OTP_PEPPER:-}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      DEMO_LOGIN: ${DEMO_LOGIN:-true}
     healthcheck:
       <<: *healthcheck
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3001/health"]

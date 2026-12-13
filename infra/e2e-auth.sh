@@ -41,7 +41,8 @@ latest_code() {
       code=$(eval "$E2E_CODE_COMMAND")
     else
       code=$(docker compose logs auth --no-color 2>/dev/null |
-        grep -o "\"to\":\"$EMAIL\",\"code\":\"[0-9]\{6\}\"" | tail -n1 | grep -o '[0-9]\{6\}' || true)
+        grep -o "\"to\":\"$EMAIL\",\"code\":\"[0-9]\{6\}\"" | tail -n1 |
+        sed -n 's/.*"code":"\([0-9]\{6\}\)"/\1/p' || true)
     fi
     if [ -n "$code" ] && [ "$code" != "${1:-}" ]; then
       echo "$code"

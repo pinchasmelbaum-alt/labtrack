@@ -1,0 +1,67 @@
+name: Apply bundle
+
+# Applies a change set uploaded as .bundle/*.tar.xz (from an environment without git access):
+# checks its hash, unpacks it over the repository, refreshes pnpm-lock.yaml, commits, and runs CI.
+# A bundle cannot change .github/: the workflow token is not allowed to.
+on:
+  push:
+    branches: [main]
+    paths: [".bundle/**"]
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: apply-bundle
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check and unpack the bundle
+        run: |
+          set -euo pipefail
+          bundle=$(ls .bundle/*.tar.xz | head -n1)
+          expected=$(cat .bundle/SHA256)
+          actual=$(sha256sum "$bundle" | cut -d' ' -f1)
+          if [ "$expected" != "$actual" ]; then
+            echo "Hash mismatch: expected $expected, got $actual" >&2
+            exit 1
+          fi
+          if tar -tJf "$bundle" | grep -E '(^|/)\.github/|(^|/)\.\./|^/'; then
+            echo "The bundle may not touch .github/ or leave the repository" >&2
+            exit 1
+          fi
+          tar -xJf "$bundle"
+          if [ -f .bundle-delete ]; then
+            xargs -r git rm -r --quiet --ignore-unmatch -- < .bundle-delete
+          fi
+          message=$(cat .bundle-message 2>/dev/null || echo "Apply bundle")
+          echo "$message" > "$RUNNER_TEMP/message"
+          rm -f .bundle-message .bundle-delete
+          git rm -r --quiet .bundle
+
+      - name: Refresh the lockfile
+        run: pnpm install --lockfile-only --no-frozen-lockfile
+
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit --quiet -F "$RUNNER_TEMP/message"
+          git push --quiet
+          git log -1 --stat
+
+      - name: Run CI on the new commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run ci.yml --ref main

@@ -4,6 +4,9 @@ on:
   pull_request:
   push:
     branches: [main]
+    # A pushed bundle is unpacked by the Apply bundle workflow, which then starts CI itself.
+    paths-ignore: [".bundle/**"]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -50,6 +53,8 @@ jobs:
         run: docker compose up -d --build --wait --wait-timeout 240
       - name: Smoke test through the gateway
         run: bash infra/smoke-test.sh http://localhost
+      - name: Sign-in end to end (codes read from the log)
+        run: bash infra/e2e-auth.sh http://localhost
       - name: Show container state and logs
         if: failure()
         run: |

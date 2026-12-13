@@ -1,0 +1,34 @@
+name: Unpack initial upload
+
+# One-time helper: expands labtrack-stage0.zip into the repository and creates
+# pnpm-lock.yaml. Delete this file after it has run once.
+on:
+  push:
+    paths: ["labtrack-stage0.zip"]
+
+permissions:
+  contents: write
+
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Expand the archive into the repository
+        run: |
+          unzip -q labtrack-stage0.zip -d /tmp/upload
+          cp -a /tmp/upload/labtrack/. .
+          git rm -q labtrack-stage0.zip
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Create the lockfile
+        run: pnpm install --no-frozen-lockfile
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Stage 0: working skeleton" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -m "Claude-Session: https://claude.ai/code/session_0141YHG9Kp4NM4jnZMKtQtf8"
+          git push

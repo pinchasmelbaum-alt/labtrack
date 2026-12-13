@@ -51,7 +51,7 @@ bash infra/smoke-test.sh
 git init -b main
 git add .
 git commit -m "Stage 0: working skeleton"
-git remote add origin https://github.com/pinchas-elbaum/labtrack.git
+git remote add origin https://github.com/pinchasmelbaum-alt/labtrack.git
 git push -u origin main
 ```
 
@@ -60,66 +60,56 @@ git push -u origin main
 
 **בדיקה:** ה-CI ירוק, ואי אפשר לדחוף ישירות לענף הראשי.
 
-## חלק ד: חשבון AWS
+## חלק ד: חשבון AWS, בלי עלות
 
-עושים את זה פעם אחת, לפי הסדר:
+החשבון פתוח בתוכנית החינמית של AWS. בתוכנית הזו לא מחייבים את הכרטיס: השימוש יורד מהקרדיטים, והחשבון נסגר כשהם נגמרים או אחרי 6 חודשים, אלא אם משדרגים ידנית. לכן לא משדרגים.
 
-1. **הגנה על החשבון הראשי:** מפעילים אימות דו-שלבי על חשבון ה-root, ומפסיקים לעבוד ממנו.
-2. **משתמש לעבודה יומיומית:** ב-IAM Identity Center יוצרים משתמש עם הרשאות AdministratorAccess ואימות דו-שלבי, ונכנסים איתו מעכשיו.
-3. **התראת תקציב:** ב-Billing נכנסים ל-Budgets ויוצרים תקציב חודשי של 15 דולר, עם התראה במייל.
-4. **אזור:** בוחרים את אזור תל אביב, `il-central-1`, בפינה העליונה של המסוף.
+1. **הגנה על החשבון:** מפעילים אימות דו-שלבי על חשבון ה-root.
+2. **אזור:** התוכנית החינמית נעולה לאזור אחד. אצלנו זה סטוקהולם, `eu-north-1`. אזורים אחרים דורשים שדרוג, ולכן לא משתמשים בהם.
+3. **קרדיטים נוספים:** בדף הבית של המסוף יש רשימת פעולות ששוות 20 דולר כל אחת, עד 100 דולר. את Bedrock נעשה ממילא בשלב 4.
 
-## חלק ה: השרת
+## חלק ה: הקמה בפקודה אחת
 
-1. **הרשאת השרת:** ב-IAM יוצרים תפקיד (Role) לשירות EC2 עם ההרשאה `AmazonSSMManagedInstanceCore`. הוא מאפשר להתחבר לשרת ולפרוס אליו בלי לפתוח פורט SSH.
-2. **הקמת השרת:** ב-EC2 מקימים שרת עם ההגדרות האלה:
-   - מערכת הפעלה Amazon Linux 2023, בגרסה ל-ARM (arm64).
-   - סוג שרת t4g.small. אם הוא לא זמין באזור, בוחרים t3.small, ואז ב-`.github/workflows/deploy.yml` מחליפים את `ubuntu-24.04-arm` ב-`ubuntu-latest`.
-   - דיסק gp3 בנפח 20GB, עם הצפנה מסומנת.
-   - קבוצת אבטחה שפותחת רק את הפורטים 80 ו-443, בלי 22.
-   - התפקיד מסעיף 1, בתור IAM instance profile.
-3. **כתובת קבועה:** מקצים Elastic IP ומחברים אותו לשרת.
-4. **התחברות:** ב-EC2 בוחרים את השרת, לוחצים Connect ובוחרים Session Manager. מריצים:
+ב-AWS פותחים את CloudShell (סמל הטרמינל בסרגל העליון) ומריצים:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/pinchas-elbaum/labtrack/main/infra/server/bootstrap.sh -o bootstrap.sh
-sudo bash bootstrap.sh pinchas-elbaum/labtrack
+curl -fsSL https://raw.githubusercontent.com/pinchasmelbaum-alt/labtrack/main/infra/aws/setup-account.sh -o setup.sh
+bash setup.sh pinchasmelbaum-alt/labtrack <המייל להתראות>
 ```
 
-5. **דומיין:** קונים דומיין זול, ומוסיפים רשומת A שמצביעה על ה-Elastic IP.
-6. **הגדרות השרת:** עורכים את הקובץ `/opt/labtrack/.env`:
-   - בשדה `SITE_ADDRESS` כותבים את הדומיין.
-   - בכל סיסמה כותבים מחרוזת אקראית וארוכה, מאותיות וספרות בלבד.
+הסקריפט `infra/aws/setup-account.sh` מקים:
+
+- התראת תקציב חודשית של 15 דולר במייל.
+- תפקיד לשרת עם `AmazonSSMManagedInstanceCore`, כדי להתחבר ולפרוס בלי SSH.
+- חומת אש שפותחת רק את הפורטים 80 ו-443.
+- כתובת IP קבועה (Elastic IP).
+- שרת t4g.small עם Amazon Linux 2023 ל-ARM, דיסק מוצפן של 20GB ו-IMDSv2. בהפעלה הראשונה השרת מריץ את `infra/server/bootstrap.sh`, ומייצר לעצמו את `.env` עם סיסמאות אקראיות. הסיסמאות לא יוצאות מהשרת.
+- ספק זהויות של GitHub (OIDC), ותפקיד פריסה שמוגבל לריפו הזה, לענף הראשי ולשרת הזה בלבד. אין מפתחות קבועים.
+
+אפשר להריץ את הסקריפט שוב בלי נזק: הוא משתמש במה שכבר קיים.
+
+**דומיין בחינם:** במקום לקנות דומיין, משתמשים ב-sslip.io. הכתובת `16-192-135-227.sslip.io` מצביעה לבד על ה-IP ‏16.192.135.227, ו-Caddy מוציא לה תעודת HTTPS אמיתית.
 
 ## חלק ו: פריסה אוטומטית מ-GitHub
 
-1. **ספק זהויות:** ב-IAM נכנסים ל-Identity providers ומוסיפים ספק OpenID Connect:
-   - כתובת: `https://token.actions.githubusercontent.com`
-   - Audience: `sts.amazonaws.com`
-2. **תפקיד לפריסה:** יוצרים תפקיד עם Custom trust policy. מעתיקים אליו את `infra/aws/deploy-role-trust.json`, ומחליפים את מה שבסוגריים המשולשים. אחר כך מוסיפים לו הרשאה עם התוכן של `infra/aws/deploy-role-policy.json`. ככה התפקיד מוגבל לריפו הזה, לענף הראשי ולשרת הזה בלבד.
-3. **משתנים בריפו:** ב-Settings נכנסים ל-Secrets and variables, בוחרים Actions ואז Variables, ומוסיפים:
+1. **משתנים בריפו:** הסקריפט מדפיס בסוף ארבעה ערכים. ב-Settings נכנסים ל-Secrets and variables, בוחרים Actions ואז Variables, ומוסיפים:
 
 | משתנה | ערך |
 | --- | --- |
-| `AWS_REGION` | il-central-1 |
+| `AWS_REGION` | eu-north-1 |
 | `AWS_DEPLOY_ROLE_ARN` | ה-ARN של תפקיד הפריסה |
 | `EC2_INSTANCE_ID` | המזהה של השרת, מתחיל ב-i- |
 | `DEPLOY_ENABLED` | true |
 
-4. **פריסה ראשונה:** דוחפים שינוי כלשהו לענף הראשי. אחרי שה-CI עובר, תהליך Deploy רץ לבד.
-5. **אם השרת לא מצליח למשוך את התמונות:** ב-GitHub נכנסים ל-Packages, ובכל אחת מחמש החבילות משנים את ה-visibility ל-public. התמונות לא מכילות סודות.
+2. **פריסה ראשונה:** דוחפים שינוי כלשהו לענף הראשי. אחרי שה-CI עובר, תהליך Deploy רץ לבד.
+3. **אם השרת לא מצליח למשוך את התמונות:** ב-GitHub נכנסים ל-Packages, ובכל אחת מחמש החבילות משנים את ה-visibility ל-public. התמונות לא מכילות סודות.
 
-**בדיקה:** תהליך Deploy ירוק, ובכתובת `https://<הדומיין>` מופיע דף LabTrack עם מנעול תקין בדפדפן.
+**בדיקה:** תהליך Deploy ירוק, ובכתובת `https://16-192-135-227.sslip.io` מופיע דף LabTrack עם מנעול תקין בדפדפן.
 
-## חלק ז: בקשות שלוקחות זמן
+## חלק ז: מודל ומיילים
 
-שולחים את שתיהן עכשיו, כי האישור לוקח זמן:
-
-1. **גישה למודל:** ב-Amazon Bedrock מבקשים גישה למודלי Claude.
-2. **שליחת מיילים:** ב-Amazon SES:
-   - מאמתים את הדומיין.
-   - מבקשים יציאה ממצב ה-sandbox (Request production access).
-   - בבקשה מסבירים שמדובר במיילים של קוד התחברות בלבד, ביוזמת המשתמש.
+1. **מודל:** ב-Amazon Bedrock בודקים שמודלי Claude זמינים באזור, ומנסים אותם ב-Playground. זו גם אחת הפעולות שמזכות ב-20 דולר.
+2. **שליחת מיילים:** ב-Amazon SES מאמתים כתובת שולח. במצב sandbox אפשר לשלוח רק לכתובות מאומתות, וזה מספיק לדמו. אם צריך לשלוח לכל כתובת, מבקשים יציאה מה-sandbox.
 
 ## השער של שלב 0
 
@@ -129,6 +119,6 @@ sudo bash bootstrap.sh pinchas-elbaum/labtrack
 | פקודה אחת מעלה הכל מקומית | `docker compose up` ואחריו `smoke-test` ירוק |
 | בדיקות אוטומטיות על כל שינוי | ה-CI ירוק, והענף הראשי מוגן |
 | פריסה אוטומטית | תהליך Deploy ירוק |
-| האתר בדומיין עם הצפנה | הדף נפתח ב-https עם מנעול תקין |
-| תקציב וגישות | התראת התקציב פעילה, ובקשות Bedrock ו-SES נשלחו |
+| האתר בכתובת קבועה עם הצפנה | הדף נפתח ב-https עם מנעול תקין |
+| תקציב וגישות | התראת התקציב פעילה, ו-Bedrock נבדק |
 | קובץ PDF אמיתי | קובץ של כללית, אחרי השחרת פרטים אישיים |

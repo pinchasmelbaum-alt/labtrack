@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  node:
+    name: Node services (lint, types, tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+
+  extraction:
+    name: Extraction service (.NET build and tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - run: dotnet test services/extraction/tests --configuration Release
+
+  stack:
+    name: Full stack in Docker (smoke test)
+    needs: [node, extraction]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use example settings
+        run: cp .env.example .env
+      - name: Build and start every container, wait until healthy
+        run: docker compose up -d --build --wait --wait-timeout 240
+      - name: Smoke test through the gateway
+        run: bash infra/smoke-test.sh http://localhost
+      - name: Show container state and logs
+        if: failure()
+        run: |
+          docker compose ps
+          docker compose logs --no-color
+      - name: Stop and remove everything
+        if: always()
+        run: docker compose down -v

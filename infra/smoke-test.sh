@@ -11,6 +11,14 @@ failures=0
 CURL=(curl -s --max-time 10)
 if [ -n "${SMOKE_RESOLVE:-}" ]; then CURL+=(--resolve "$SMOKE_RESOLVE"); fi
 
+# Right after a deploy the gateway may still be getting its HTTPS certificate,
+# so wait for it to answer (up to SMOKE_WAIT seconds, default 120) before checking.
+deadline=$((SECONDS + ${SMOKE_WAIT:-120}))
+until "${CURL[@]}" -o /dev/null "$BASE/"; do
+  if [ "$SECONDS" -ge "$deadline" ]; then echo "Gateway did not answer at $BASE"; break; fi
+  sleep 3
+done
+
 pass() { printf '  ok    %s\n' "$1"; }
 fail() { printf '  FAIL  %s\n' "$1"; failures=$((failures + 1)); }
 

@@ -1,0 +1,139 @@
+name: labtrack
+
+# Shared settings for every service except the database.
+x-service: &service
+  restart: unless-stopped
+  networks: [backend]
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+x-healthcheck: &healthcheck
+  interval: 10s
+  timeout: 3s
+  retries: 5
+  start_period: 15s
+
+services:
+  gateway:
+    <<: *service
+    build:
+      context: .
+      dockerfile: infra/gateway/Dockerfile
+    image: ${IMAGE_PREFIX:-labtrack}/gateway:${IMAGE_TAG:-local}
+    mem_limit: 128m
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      auth:
+        condition: service_healthy
+      results:
+        condition: service_healthy
+      ai:
+        condition: service_healthy
+
+  auth:
+    <<: *service
+    build:
+      context: .
+      dockerfile: services/auth/Dockerfile
+    image: ${IMAGE_PREFIX:-labtrack}/auth:${IMAGE_TAG:-local}
+    mem_limit: 192m
+    environment:
+      PORT: "3001"
+      APP_VERSION: ${IMAGE_TAG:-local}
+      DATABASE_URL: postgres://auth_svc:${AUTH_DB_PASSWORD:?set AUTH_DB_PASSWORD in .env}@db:5432/labtrack
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3001/health"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  results:
+    <<: *service
+    build:
+      context: .
+      dockerfile: services/results/Dockerfile
+    image: ${IMAGE_PREFIX:-labtrack}/results:${IMAGE_TAG:-local}
+    mem_limit: 192m
+    environment:
+      PORT: "3002"
+      APP_VERSION: ${IMAGE_TAG:-local}
+      DATABASE_URL: postgres://results_svc:${RESULTS_DB_PASSWORD:?set RESULTS_DB_PASSWORD in .env}@db:5432/labtrack
+      EXTRACTION_URL: http://extraction:8080
+      EXTRACTION_API_KEY: ${EXTRACTION_API_KEY:?set EXTRACTION_API_KEY in .env}
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3002/health"]
+    depends_on:
+      db:
+        condition: service_healthy
+      extraction:
+        condition: service_healthy
+
+  ai:
+    <<: *service
+    build:
+      context: .
+      dockerfile: services/ai/Dockerfile
+    image: ${IMAGE_PREFIX:-labtrack}/ai:${IMAGE_TAG:-local}
+    mem_limit: 192m
+    environment:
+      PORT: "3003"
+      APP_VERSION: ${IMAGE_TAG:-local}
+      RESULTS_URL: http://results:3002
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3003/health"]
+
+  extraction:
+    <<: *service
+    build:
+      context: .
+      dockerfile: services/extraction/Dockerfile
+    image: ${IMAGE_PREFIX:-labtrack}/extraction:${IMAGE_TAG:-local}
+    mem_limit: 256m
+    environment:
+      APP_VERSION: ${IMAGE_TAG:-local}
+      EXTRACTION_API_KEY: ${EXTRACTION_API_KEY:?set EXTRACTION_API_KEY in .env}
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/health"]
+
+  db:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    networks: [backend]
+    mem_limit: 384m
+    # Sized for a 2GB server shared with five other containers.
+    command: ["postgres", "-c", "shared_buffers=64MB", "-c", "max_connections=50"]
+    environment:
+      POSTGRES_DB: labtrack
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD:?set AUTH_DB_PASSWORD in .env}
+      RESULTS_DB_PASSWORD: ${RESULTS_DB_PASSWORD:?set RESULTS_DB_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD-SHELL", "pg_isready -U postgres -d labtrack"]
+
+networks:
+  backend: {}
+
+volumes:
+  pgdata: {}
+  caddy_data: {}
+  caddy_config: {}

@@ -1,0 +1,6 @@
+# Keep LF line endings in the repo, also when cloned on Windows.
+# Shell scripts with CRLF fail inside Linux containers.
+* text=auto eol=lf
+*.sh text eol=lf
+*.png binary
+*.pdf binary

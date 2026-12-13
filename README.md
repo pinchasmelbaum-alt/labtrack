@@ -3,7 +3,7 @@
 Upload lab result PDFs (Clalit), see how each value changes over time, and ask questions about
 your own history in plain language. LabTrack does not diagnose or give medical advice.
 
-> Status: **stage 1 of 6**, sign-in and privacy. Live demo: https://16-192-135-227.sslip.io
+> Status: **stage 1 of 6**, sign-in and privacy. Live demo: https://dub83shppmkic.cloudfront.net
 > (use "כניסה לחשבון הדגמה" for the shared demo account). Product features arrive stage by stage
 > (see [the plan](#development-stages)).
 
@@ -21,6 +21,8 @@ External: AWS SES (login codes), AWS Bedrock / Claude (questions, extraction fal
 ```
 
 - One EC2 server runs everything with Docker Compose; only the gateway is exposed (80/443).
+  CloudFront sits in front of it and serves the site on its own `cloudfront.net` address with an
+  Amazon certificate; the gateway also keeps its own Let's Encrypt site on an sslip.io name.
 - PDFs are processed in memory and never stored. Only the email address and lab values are kept.
 - Each service checks the user's token itself; extraction-service also requires an internal key.
 

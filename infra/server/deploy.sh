@@ -31,7 +31,9 @@ export IMAGE_TAG="$TAG" IMAGE_PREFIX="$PREFIX"
 docker compose pull gateway auth results ai extraction
 docker compose up -d --no-build --remove-orphans --wait --wait-timeout 240
 
-SITE_ADDRESS=$(grep -E '^SITE_ADDRESS=' .env | cut -d= -f2-)
+# SITE_ADDRESS may list several addresses ("a.example, http://origin.example"); the first is
+# the public HTTPS one that the smoke test checks.
+SITE_ADDRESS=$(grep -E '^SITE_ADDRESS=' .env | cut -d= -f2- | cut -d, -f1 | tr -d ' ')
 case "$SITE_ADDRESS" in
   :*) BASE_URL="http://localhost" ;;
   *)

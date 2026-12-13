@@ -115,11 +115,16 @@ if ! aws iam get-open-id-connect-provider --open-id-connect-provider-arn "$OIDC_
 fi
 
 log "Deploy role: only $REPO main branch, only this server"
+# GitHub's token subject may name the owner and repo with their numeric ids
+# ("repo:owner@123/name@456:..."), so the trust policy accepts both forms.
+REPO_IDS=$(curl -fsSL "https://api.github.com/repos/$REPO" \
+  | python3 -c 'import json,sys; r=json.load(sys.stdin); print("%s@%s/%s@%s" % (r["owner"]["login"], r["owner"]["id"], r["name"], r["id"]))')
 TRUST=$(cat <<JSON
 {"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Federated":"$OIDC_ARN"},
 "Action":"sts:AssumeRoleWithWebIdentity","Condition":{"StringEquals":{
 "token.actions.githubusercontent.com:aud":"sts.amazonaws.com",
-"token.actions.githubusercontent.com:sub":"repo:$REPO:ref:refs/heads/main"}}}]}
+"token.actions.githubusercontent.com:sub":[
+"repo:$REPO:ref:refs/heads/main","repo:$REPO_IDS:ref:refs/heads/main"]}}}]}
 JSON
 )
 POLICY=$(cat <<JSON

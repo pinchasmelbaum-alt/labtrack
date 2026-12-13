@@ -1,12 +1,14 @@
 name: Deploy
 
-# Runs after CI passes on main. Stays off until the repository variable
-# DEPLOY_ENABLED is "true" (see docs/stage-0-setup.md).
+# Started by CI once every check passes on main. It is a dispatch because runs that the
+# workflow token starts raise no completion events. Can also be run by hand for a commit.
+# Stays off until the repository variable DEPLOY_ENABLED is "true" (see docs/stage-0-setup.md).
 on:
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
-    branches: [main]
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Commit to deploy (must have passed CI)
+        required: true
 
 permissions:
   contents: read
@@ -19,15 +21,15 @@ concurrency:
 
 jobs:
   deploy:
-    if: github.event.workflow_run.conclusion == 'success' && vars.DEPLOY_ENABLED == 'true'
+    if: vars.DEPLOY_ENABLED == 'true'
     # Native ARM runner (free for public repositories): the server is a t4g, ARM.
     runs-on: ubuntu-24.04-arm
     env:
-      IMAGE_TAG: ${{ github.event.workflow_run.head_sha }}
+      IMAGE_TAG: ${{ inputs.sha }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ inputs.sha }}
 
       - name: Set image prefix (GHCR needs lowercase)
         run: echo "IMAGE_PREFIX=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"

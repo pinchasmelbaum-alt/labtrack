@@ -1,4 +1,4 @@
-import pg from "pg";
+import pg, { type Pool } from "pg";
 import type { LoginCode, Session, Store, User } from "./store.ts";
 
 // Applied in order, each once. Never edit a migration that has shipped: add a new one.
@@ -92,7 +92,7 @@ const toSession = (row: SessionRow): Session => ({
 
 /** Postgres store. The auth_svc role's search_path points at its own "auth" schema. */
 export class PgStore implements Store {
-  private readonly pool: pg.Pool;
+  private readonly pool: Pool;
 
   constructor(connectionString: string) {
     this.pool = new pg.Pool({ connectionString, max: 5 });

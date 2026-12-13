@@ -10,7 +10,8 @@
 set -euo pipefail
 
 REPO="${1:?usage: setup-account.sh <owner>/<repo> <alert-email>}"
-EMAIL="${2:?usage: setup-account.sh <owner>/<repo> <alert-email>}"
+# Lowercase: SES matches addresses case-sensitively, and the app lowercases every address.
+EMAIL=$(printf '%s' "${2:?usage: setup-account.sh <owner>/<repo> <alert-email>}" | tr '[:upper:]' '[:lower:]')
 # The AWS free plan is locked to one region; this account's is Stockholm.
 REGION=eu-north-1
 NAME=labtrack

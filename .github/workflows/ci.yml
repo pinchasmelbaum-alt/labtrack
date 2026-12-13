@@ -63,3 +63,16 @@ jobs:
       - name: Stop and remove everything
         if: always()
         run: docker compose down -v
+
+  deploy:
+    name: Start the deploy (main only)
+    needs: [stack]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Dispatch the Deploy workflow for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy.yml --repo "${{ github.repository }}" --ref main -f sha=${{ github.sha }}
